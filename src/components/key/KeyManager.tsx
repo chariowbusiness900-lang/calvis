@@ -91,7 +91,7 @@ export function KeyManager({ compact = false }: KeyManagerProps) {
           <KeyRound size={15} />
           Changer de clé
         </Button>
-        <Button variant="secondary" onClick={() => void refreshModels(s) ) disabled={status === 'connecting'}>
+        <Button variant="secondary" onClick={() => void refreshModels()} disabled={status === 'connecting'}>
           <RefreshCw size={15} className={status === 'connecting' ? 'animate-spin' : ''} />
           Actualiser les modèles
         </Button>
@@ -105,3 +105,4 @@ export function KeyManager({ compact = false }: KeyManagerProps) {
     </Card>
   );
 }
+
