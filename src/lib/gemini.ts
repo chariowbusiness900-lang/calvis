@@ -270,6 +270,14 @@ export async function streamContent(
     throw new GeminiApiError("network", ERROR_MESSAGES.network);
   }
   if (webSearch && response.status === 400) {
+    // Google renvoie aussi 400 pour une clé invalide : on lit le corps pour ne pas
+    // diagnostiquer à tort un refus de la recherche Google.
+    const payload = await readJson(response);
+    const statusMessage =
+      isRecord(payload) && isRecord(payload.error) ? asString(payload.error.message) : undefined;
+    if (statusMessage && /api key/i.test(statusMessage)) {
+      throw new GeminiApiError("invalid_key", ERROR_MESSAGES.invalidKey, 400);
+    }
     throw new GeminiApiError("model_unavailable", ERROR_MESSAGES.searchUnsupported, 400);
   }
   if (!response.ok) throwForStatus(response.status);
