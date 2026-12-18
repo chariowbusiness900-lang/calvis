@@ -70,7 +70,7 @@ export function Header() {
           aria-label="Calvis, retour à l'accueil"
           className="inline-flex shrink-0 items-center gap-2.5 rounded-btn focus-visible:ring-2 focus-visible:ring-brand/45 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
         >
-          <img src="/icon.png" alt="" className="h-9 w-9" />
+          <img src="/icon.avif" alt="" width={36} height={36} className="h-9 w-9" />
           <span className="text-[19px] leading-none font-semibold tracking-tight text-brand">
             Calvis
           </span>
