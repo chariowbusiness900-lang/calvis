@@ -1,35 +1,58 @@
-import { create } from 'zustand';
-import { readRaw, writeRaw } from '../lib/storage';
-import { STORAGE_KEYS } from '../lib/constants';
+import { create } from "zustand";
+import { readConsent, readTheme, writeConsent, writeTheme } from "@/lib/storage";
+import type { Theme } from "@/types/ui";
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+type UIState = {
+  theme: Theme;
+  sidebarOpen: boolean;
+  consentGiven: boolean;
+  changeKeyModalOpen: boolean;
+  instructionModalOpen: boolean;
+  drafts: Record<string, string>;
+  setTheme: (theme: Theme) => void;
+  openSidebar: () => void;
+  closeSidebar: () => void;
+  toggleSidebar: () => void;
+  giveConsent: () => void;
+  openChangeKeyModal: () => void;
+  closeChangeKeyModal: () => void;
+  openInstructionModal: () => void;
+  closeInstructionModal: () => void;
+  setDraft: (key: string, text: string) => void;
+};
 
-interface UIState {
-  theme: ThemeMode;
-  consentAccepted: boolean;
-  setTheme: (t: ThemeMode) => void;
-  acceptConsent: () => void;
-  hydrate: () => void;
-}
+export const useUIStore = create<UIState>((set, get) => ({
+  theme: readTheme(),
+  sidebarOpen: false,
+  consentGiven: readConsent(),
+  changeKeyModalOpen: false,
+  instructionModalOpen: false,
+  drafts: {},
 
-export const useUIStore = create<UIState>((set) => ({
-  theme: 'system',
-  consentAccepted: false,
-
-  hydrate: () => {
-    const raw = readRaw(STORAGE_KEYS.theme);
-    const theme: ThemeMode = raw === 'light' || raw === 'dark' ? raw : 'system';
-    const consentAccepted = readRaw(STORAGE_KEYS.consent) === '1';
-    set({ theme, consentAccepted });
+  setTheme: (theme) => {
+    writeTheme(theme);
+    set({ theme });
   },
 
-  setTheme: (t: ThemeMode) => {
-    writeRaw(STORAGE_KEYS.theme, t);
-    set({ theme: t });
+  openSidebar: () => set({ sidebarOpen: true }),
+  closeSidebar: () => set({ sidebarOpen: false }),
+  toggleSidebar: () => set({ sidebarOpen: !get().sidebarOpen }),
+
+  giveConsent: () => {
+    writeConsent();
+    set({ consentGiven: true });
   },
 
-  acceptConsent: () => {
-    writeRaw(STORAGE_KEYS.consent, '1');
-    set({ consentAccepted: true });
+  openChangeKeyModal: () => set({ changeKeyModalOpen: true }),
+  closeChangeKeyModal: () => set({ changeKeyModalOpen: false }),
+
+  openInstructionModal: () => set({ instructionModalOpen: true }),
+  closeInstructionModal: () => set({ instructionModalOpen: false }),
+
+  setDraft: (key, text) => {
+    const drafts = { ...get().drafts };
+    if (text === "") delete drafts[key];
+    else drafts[key] = text;
+    set({ drafts });
   },
 }));

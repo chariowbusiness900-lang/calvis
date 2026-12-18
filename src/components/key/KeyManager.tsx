@@ -1,108 +1,130 @@
-import { useState } from 'react';
-import { Check, KeyRound, LogOut, RefreshCw, Settings, ShieldCheck } from 'lucide-react';
-import { useAuthStore } from '../../stores/useAuthStore';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { Card } from '../ui/Card';
-import { ErrorBanner } from '../common/ErrorBanner';
-import { ChangeKeyModal } from './ChangeKeyModal';
-import { maskKey } from '../../lib/utils';
-import { cn } from '../../lib/utils';
+import { Check, ChevronUp, Info, KeyRound, LogOut, RefreshCw } from "lucide-react";
+import { useId, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { cn, maskApiKey } from "@/lib/utils";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useModelStore } from "@/stores/useModelStore";
+import { useUIStore } from "@/stores/useUIStore";
 
-interface KeyManagerProps {
-  compact?: boolean;
+function modelCountLabel(count: number): string {
+  return `${count} ${count > 1 ? "modèles" : "modèle"}`;
 }
 
-export function KeyManager({ compact = false }: KeyManagerProps) {
-  const apiKey = useAuthStore((s) => s.apiKey);
-  const models = useAuthStore((s) => s.models);
-  const status = useAuthStore((s) => s.status);
-  const error = useAuthStore((s) => s.error);
-  const disconnect = useAuthStore((s) => s.disconnect);
-  const refreshModels = useAuthStore((s) => s.refreshModels);
-  const [modalOpen, setModalOpen] = useState(false);
+export function KeyManager() {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+
+  const apiKey = useAuthStore((state) => state.apiKey);
+  const disconnect = useAuthStore((state) => state.disconnect);
+
+  const models = useModelStore((state) => state.models);
+  const status = useModelStore((state) => state.status);
+  const source = useModelStore((state) => state.source);
+  const loadModels = useModelStore((state) => state.loadModels);
+  const resetModels = useModelStore((state) => state.reset);
+
+  const openChangeKeyModal = useUIStore((state) => state.openChangeKeyModal);
+  const closeSidebar = useUIStore((state) => state.closeSidebar);
 
   if (!apiKey) return null;
 
-  if (compact) {
-    return (
-      <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-3 dark:border-blue-900/60 dark:bg-[#0F1F42]/60">
-        <div className="flex items-center gap-2">
-          <KeyRound size={15} className="shrink-0 text-blue-600 dark:text-blue-300" />
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-600 dark:text-slate-300">
-            Clé {maskKey(apiKey)}
-          </span>
-          <button
-            onClick={() => setModalOpen(true)}
-            aria-label="Changer de clé"
-            title="Changer de clé"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-blue-100 hover:text-blue-600 dark:hover:bg-blue-900/40 dark:hover:text-blue-300"
-          >
-            <Settings size={15} />
-          </button>
-          <button
-            onClick={disconnect}
-            aria-label="Deconnecter"
-            title="Deconnecter"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-          >
-            <LogOut size={15} />
-          </button>
-        </div>
-        <ChangeKeyModal open={modalOpen} onClose={() => setModalOpen(false)} />
-      </div>
-    );
+  const refreshing = status === "loading";
+  const handleRefresh = () => {
+    void loadModels(apiKey);
+  };
+  const handleDisconnect = () => {
+    disconnect();
+    resetModels();
+    closeSidebar();
+  };
+
+  let StatusIcon = Check;
+  let statusClass = "text-success";
+  let statusText = "Connecté";
+  if (refreshing) {
+    StatusIcon = RefreshCw;
+    statusClass = "text-muted animate-spin";
+    statusText = "Actualisation des modèles...";
+  } else if (status === "ready" && source === "api") {
+    statusText = `Connecté - ${modelCountLabel(models.length)}`;
+  } else if (status === "ready" && source === "fallback") {
+    StatusIcon = Info;
+    statusClass = "text-brand-accent";
+    statusText = `Liste de secours - ${modelCountLabel(models.length)}`;
+  } else if (status === "error") {
+    StatusIcon = Info;
+    statusClass = "text-danger";
+    statusText = "Modèles indisponibles";
   }
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="rounded-full bg-blue-100 p-2 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
-          <KeyRound size={18} />
+    <section aria-label="Clé API et modèles">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="flex w-full items-center gap-2.5 rounded-input border border-line bg-field px-3 py-2 text-left transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand/45 focus-visible:outline-none"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-accent">
+          <KeyRound className="h-4 w-4" aria-hidden="true" />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-            Clé {maskKey(apiKey)}
-          </p>
-          {status === 'connected' && models.length > 0 && (
-            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <Check size={13} className="text-green-600 dark:text-green-400" />
-              {models.length} modèles trouvés pour ta clé
-            </p>
+        <span className="min-w-0 flex-1">
+          <span
+            title="Clé masquée"
+            className="block truncate text-[13px] leading-5 font-medium text-ink tabular-nums"
+          >
+            {maskApiKey(apiKey)}
+          </span>
+          <span className="flex items-center gap-1.5 text-[11px] leading-4 text-muted">
+            <StatusIcon className={cn("h-3 w-3 shrink-0", statusClass)} aria-hidden="true" />
+            <span className="truncate">{statusText}</span>
+          </span>
+        </span>
+        <ChevronUp
+          className={cn(
+            "h-4 w-4 shrink-0 text-muted transition-transform",
+            open ? "rotate-0" : "rotate-180",
           )}
-          {status === 'connecting' && (
-            <p className="mt-1 text-xs text-slate-400">Chargement des modèles...</p>
-          )}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open ? (
+        <div id={panelId} className="mt-2 grid gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="w-full justify-start"
+            onClick={openChangeKeyModal}
+          >
+            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+            Changer de clé
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="w-full justify-start"
+            onClick={handleRefresh}
+            disabled={refreshing}
+          >
+            <RefreshCw
+              className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+              aria-hidden="true"
+            />
+            {refreshing ? "Actualisation..." : "Actualiser les modèles"}
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            className="w-full justify-start"
+            onClick={handleDisconnect}
+          >
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            Déconnecter
+          </Button>
         </div>
-        <Badge tone="green">
-          <ShieldCheck size={13} />
-          Connecté
-        </Badge>
-      </div>
-
-      {error && (
-        <div className="mt-4">
-          <ErrorBanner message={error} />
-        </div>
-      )}
-
-      <div className={cn('mt-4 flex flex-wrap gap-2')}>
-        <Button variant="secondary" onClick={() => setModalOpen(true)}>
-          <KeyRound size={15} />
-          Changer de clé
-        </Button>
-        <Button variant="secondary" onClick={() => void refreshModels()} disabled={status === 'connecting'}>
-          <RefreshCw size={15} className={status === 'connecting' ? 'animate-spin' : ''} />
-          Actualiser les modèles
-        </Button>
-        <Button variant="danger" onClick={disconnect}>
-          <LogOut size={15} />
-          Deconnecter
-        </Button>
-      </div>
-
-      <ChangeKeyModal open={modalOpen} onClose={() => setModalOpen(false)} />
-    </Card>
+      ) : null}
+    </section>
   );
 }
-

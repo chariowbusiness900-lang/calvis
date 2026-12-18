@@ -1,93 +1,105 @@
-import type { ReactNode } from 'react';
-import { Scale } from 'lucide-react';
-import { COMPANY_NAME, GET_KEY_URL, GOOGLE_PRIVACY_URL } from '../../lib/constants';
+import { FileText } from "lucide-react";
+import { LegalShell, type LegalSection } from "@/components/legal/LegalShell";
+import { GOOGLE_AI_STUDIO_URL, GEMINI_PRIVACY_URL } from "@/lib/constants";
 
-export function LegalContent() {
-  return (
-    <article className="mx-auto max-w-3xl px-4 py-10">
-      <div className="flex items-center gap-3">
-        <span className="rounded-full bg-blue-100 p-2.5 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
-          <Scale size={22} />
-        </span>
-        <h1 className="text-2xl font-semibold tracking-tight text-blue-700 dark:text-blue-200">
-          Mentions Legales - Calvis
-        </h1>
-      </div>
-
-      <Section title="Editeur">
+const SECTIONS: LegalSection[] = [
+  {
+    id: "editeur",
+    title: "Éditeur du site",
+    body: (
+      <p>
+        <strong>ASSVA Code</strong>
+        <br />
+        Projet : Calvis, un projet d'ASSVA Code.
+      </p>
+    ),
+  },
+  {
+    id: "hebergeur",
+    title: "Hébergeur",
+    body: (
+      <p>
+        <strong>Cloudflare, Inc.</strong>
+        <br />
+        101 Townsend St, San Francisco, CA 94107, USA.
+      </p>
+    ),
+  },
+  {
+    id: "objet",
+    title: "Objet du site",
+    body: (
+      <p>
+        Calvis, interface permettant à chaque utilisateur d'utiliser sa propre clé Google AI Studio
+        pour discuter avec les modèles Gemini. Le service est statique et ne comporte ni compte
+        utilisateur, ni espace client, ni vente en ligne.
+      </p>
+    ),
+  },
+  {
+    id: "tiers",
+    title: "Service tiers",
+    body: (
+      <>
         <p>
-          Editeur : {COMPANY_NAME}.
-          <br />
-          Projet : Calvis, un projet d'{COMPANY_NAME}.
-        </p>
-      </Section>
-
-      <Section title="Objet du service">
-        <p>
-          Calvis est une interface permettant a chaque utilisateur d'utiliser sa propre cle Google
-          AI Studio pour discuter avec les modeles Gemini, directement depuis son navigateur.
-        </p>
-      </Section>
-
-      <Section title="Hebergeur">
-        <p>
-          Cloudflare, Inc. - 101 Townsend St, San Francisco, CA 94107, USA.
-          <br />
-          Le site est servi sous forme de fichiers statiques : aucun traitement de donnees
-          personnelles n'est effectue par l'hebergeur au nom de Calvis.
-        </p>
-      </Section>
-
-      <Section title="Services tiers">
-        <p>
-          Google AI Studio / Generative Language API - Google LLC. Lorsque tu envoies un message,
-          ta requete (message, historique de la discussion, cle API) est transmise directement par
-          ton navigateur a Google. Tu trouveras la politique de confidentialite de Google ici :{' '}
-          <a
-            href={GOOGLE_PRIVACY_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-blue-600 hover:underline dark:text-blue-300"
-          >
-            policies.google.com/privacy
+          Google AI Studio / Generative Language API - Google LLC -{" "}
+          <a href={GEMINI_PRIVACY_URL} target="_blank" rel="noreferrer noopener">
+            {GEMINI_PRIVACY_URL}
           </a>
-          . Calvis n'est pas affilie a Google. Gemini et Google AI Studio sont des marques de
-          Google LLC.
+          .
         </p>
-      </Section>
-
-      <Section title="Propriete intellectuelle">
         <p>
-          Calvis et son code sont la propriete de {COMPANY_NAME}.
+          Calvis n'est pas affilié à Google. Gemini et Google AI Studio sont des marques de Google
+          LLC. Ta clé API est envoyée directement à Google depuis ton navigateur ; elle n'est jamais
+          stockée sur nos serveurs.
         </p>
-      </Section>
+      </>
+    ),
+  },
+  {
+    id: "propriete",
+    title: "Propriété intellectuelle",
+    body: (
+      <p>
+        Calvis et son code sont la propriété d'ASSVA Code. Les éléments propres à Google, à Gemini
+        et à Google AI Studio demeurent la propriété de Google LLC. Toute reproduction non autorisée
+        des contenus ou du code de Calvis est interdite.
+      </p>
+    ),
+  },
+  {
+    id: "cle-quota",
+    title: "Problème de clé ou de quota",
+    body: (
+      <p>
+        Les clés et les quotas sont gérés exclusivement par Google. Si ta clé est refusée, si ton
+        quota est atteint ou si tu veux révoquer ta clé, rends-toi sur{" "}
+        <a href={GOOGLE_AI_STUDIO_URL} target="_blank" rel="noreferrer noopener">
+          aistudio.google.com/apikey
+        </a>
+        . Calvis n'a pas accès à ta clé et ne peut pas la réinitialiser.
+      </p>
+    ),
+  },
+  {
+    id: "donnees",
+    title: "Données personnelles",
+    body: (
+      <p>
+        Calvis ne collecte aucune donnée sur un serveur. Le détail des éléments conservés dans ton
+        navigateur et des données envoyées à Google figure dans la Politique de Confidentialité.
+      </p>
+    ),
+  },
+];
 
-      <Section title="Probleme de cle ou de quota">
-        <p>
-          Pour toute question liee a ta cle API, a sa creation, a sa revocation ou a ton quota,
-          rends-toi sur{' '}
-          <a
-            href={GET_KEY_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-blue-600 hover:underline dark:text-blue-300"
-          >
-            aistudio.google.com/apikey
-          </a>
-          . Tout se gere directement depuis ton compte Google AI Studio.
-        </p>
-      </Section>
-    </article>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function LegalPage() {
   return (
-    <section className="mt-8">
-      <h2 className="text-lg font-semibold text-blue-700 dark:text-blue-200">{title}</h2>
-      <div className="mt-2 flex flex-col gap-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
-        {children}
-      </div>
-    </section>
+    <LegalShell
+      title="Mentions Légales - Calvis"
+      icon={FileText}
+      intro="Informations relatives à l'éditeur et à l'hébergement de Calvis, un projet d'ASSVA Code."
+      sections={SECTIONS}
+    />
   );
 }

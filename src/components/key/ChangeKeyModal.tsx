@@ -1,68 +1,118 @@
-import { useState } from 'react';
-import { ExternalLink, KeyRound } from 'lucide-react';
-import { useAuthStore } from '../../stores/useAuthStore';
-import { Modal } from '../ui/Modal';
-import { Button } from '../ui/Button';
-import { ErrorBanner } from '../common/ErrorBanner';
-import { GET_KEY_URL } from '../../lib/constants';
+import { KeyRound, RefreshCw } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { ApiKeyField } from "@/components/key/ApiKeyField";
+import { ErrorBanner } from "@/components/common/ErrorBanner";
+import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
+import { ERROR_MESSAGES } from "@/lib/constants";
+import { fetchModels, getErrorInfo } from "@/lib/gemini";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useModelStore } from "@/stores/useModelStore";
+import { useUIStore } from "@/stores/useUIStore";
 
-interface ChangeKeyModalProps {
-  open: boolean;
-  onClose: () => void;
+export function ChangeKeyModal() {
+  const open = useUIStore((state) => state.changeKeyModalOpen);
+  const close = useUIStore((state) => state.closeChangeKeyModal);
+  const apiKey = useAuthStore((state) => state.apiKey);
+
+  if (!open || !apiKey) return null;
+  return <ChangeKeyForm onClose={close} />;
 }
 
-export function ChangeKeyModal({ open, onClose }: ChangeKeyModalProps) {
-  const connect = useAuthStore((s) => s.connect);
-  const status = useAuthStore((s) => s.status);
-  const error = useAuthStore((s) => s.error);
-  const [value, setValue] = useState('');
+function ChangeKeyForm({ onClose }: { onClose: () => void }) {
+  const [newKey, setNewKey] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const submit = async () => {
-    const ok = await connect(value);
-    if (ok) {
-      setValue('');
+  const connect = useAuthStore((state) => state.connect);
+  const loadModels = useModelStore((state) => state.loadModels);
+  const adoptModels = useModelStore((state) => state.adoptModels);
+
+  const requestClose = () => {
+    if (!submitting) onClose();
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+
+    const key = newKey.trim();
+    if (key === "") {
+      setError(ERROR_MESSAGES.emptyKey);
+      return;
+    }
+
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      const foundModels = await fetchModels(key);
+      const storedKey = connect(key);
+      if (!storedKey) {
+        setSubmitting(false);
+        setError(ERROR_MESSAGES.emptyKey);
+        return;
+      }
+      if (foundModels.length > 0) {
+        adoptModels(foundModels);
+      } else {
+        void loadModels(storedKey);
+      }
       onClose();
+    } catch (cause) {
+      const info = getErrorInfo(cause);
+      if (
+        info.kind === "invalid_key" ||
+        info.kind === "quota" ||
+        info.kind === "model_unavailable"
+      ) {
+        setError(info.message);
+        setSubmitting(false);
+        return;
+      }
+      const storedKey = connect(key);
+      if (storedKey) {
+        void loadModels(storedKey);
+        onClose();
+      } else {
+        setError(ERROR_MESSAGES.emptyKey);
+        setSubmitting(false);
+      }
     }
   };
 
   return (
-    <Modal open={open} title="Changer de clé API" onClose={onClose}>
-      <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-        Colle une nouvelle clé Google AI Studio. Chaque clé a son propre quota : changer de clé
-        reinitialise ton usage.
-      </p>
-      <a
-        href={GET_KEY_URL}
-        target="_blank"
-        rel="noreferrer"
-        className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-300"
-      >
-        Obtenir une clé sur aistudio.google.com/apikey
-        <ExternalLink size={13} />
-      </a>
-      <input
-        type="password"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder="Colle ta nouvelle clé API"
-        autoComplete="off"
-        spellCheck={false}
-        className="mt-4 w-full rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600/30 dark:border-blue-900 dark:bg-[#0F1F42] dark:text-blue-50"
-      />
-      {error && (
-        <div className="mt-3">
-          <ErrorBanner message={error} />
+    <Modal title="Changer de clé API" onClose={requestClose}>
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <p className="text-sm leading-6 text-muted">
+          Colle une nouvelle clé Google AI Studio. Chaque clé dispose de son propre quota. Ton
+          ancienne clé reste active tant que la nouvelle n'est pas vérifiée.
+        </p>
+
+        <ApiKeyField
+          label="Nouvelle clé API"
+          value={newKey}
+          onChange={setNewKey}
+          hasError={Boolean(error)}
+          modalAutofocus
+        />
+
+        {error ? <ErrorBanner message={error} /> : null}
+
+        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+          <Button variant="ghost" onClick={requestClose} disabled={submitting}>
+            Annuler
+          </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? (
+              <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+            )}
+            {submitting ? "Vérification..." : "Enregistrer la clé"}
+          </Button>
         </div>
-      )}
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose}>
-          Annuler
-        </Button>
-        <Button onClick={submit} disabled={status === 'connecting' || value.trim() === ''}>
-          <KeyRound size={15} />
-          {status === 'connecting' ? 'Connexion...' : 'Connecter'}
-        </Button>
-      </div>
+      </form>
     </Modal>
   );
 }

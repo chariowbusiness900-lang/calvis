@@ -1,109 +1,308 @@
-import type { ReactNode } from 'react';
-import { FileText, ShieldCheck } from 'lucide-react';
+import { FileText, ShieldCheck } from "lucide-react";
+import { LegalShell, type LegalSection } from "@/components/legal/LegalShell";
+import { GEMINI_PRIVACY_URL, GOOGLE_AI_STUDIO_URL } from "@/lib/constants";
 
-const rows: Array<[string, string]> = [
-  ['calvis_api_key', 'Ta clé API Google AI Studio. Reste dans ton navigateur, envoyée uniquement à Google quand tu envoies un message.'],
-  ['calvis_chats', 'L historique de tes discussions. Reste dans ton navigateur, ne quitte jamais ton appareil.'],
-  ['calvis_theme', 'Ton preference de theme (clair, sombre ou systeme).'],
-  ['calvis_consent', 'Le fait que tu as vu et accepte ce bandeau.'],
-  ['calvis_model', 'Ton modele et ton niveau de creativite preferes.'],
+const LIST_CLASS = "list-disc space-y-1.5 pl-5 marker:text-brand-accent";
+
+const ZERO_STATS = [
+  { value: "0", label: "serveur Calvis" },
+  { value: "0", label: "compte Calvis" },
+  { value: "0", label: "traceur" },
+  { value: "0", label: "cookie de suivi" },
 ];
 
-export function PrivacyContent() {
-  return (
-    <article className="mx-auto max-w-3xl px-4 py-10">
-      <div className="flex items-center gap-3">
-        <span className="rounded-full bg-blue-100 p-2.5 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
-          <ShieldCheck size={22} />
-        </span>
-        <h1 className="text-2xl font-semibold tracking-tight text-blue-700 dark:text-blue-200">
-          Politique de Confidentialité - Calvis
-        </h1>
-      </div>
-      <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-        Derniere mise a jour : decembre 2026
-      </p>
+const STORAGE_ROWS = [
+  {
+    key: "calvis_api_key",
+    content: "Ta clé API Google AI Studio",
+    purpose: "Lister les modèles et appeler Google en ton nom",
+    retention: "Jusqu'à « Déconnecter » ou suppression des données du site",
+  },
+  {
+    key: "calvis_chats",
+    content: "Tes discussions et leurs titres",
+    purpose: "Retrouver ton historique sur cet appareil",
+    retention:
+      "Jusqu'à suppression de la discussion, « Tout effacer » ou suppression des données du site",
+  },
+  {
+    key: "calvis_web_search",
+    content: "Recherche Google activée ou non",
+    purpose: "Retenir ton choix",
+    retention: "Jusqu'à nouveau choix ou suppression des données du site",
+  },
+  {
+    key: "calvis_model",
+    content: "L'identifiant du modèle Gemini que tu as choisi",
+    purpose: "Retrouver ton modèle préféré à la prochaine visite",
+    retention: "Jusqu'à nouveau choix ou suppression des données du site",
+  },
+  {
+    key: "calvis_temperature",
+    content: "Ton niveau de créativité : 0, 0.7 ou 1",
+    purpose: "Retrouver ton réglage de créativité à la prochaine visite",
+    retention: "Jusqu'à nouveau choix ou suppression des données du site",
+  },
+  {
+    key: "calvis_theme",
+    content: "Ton choix d'affichage : light, dark ou system",
+    purpose: "Appliquer le thème sans flash au chargement",
+    retention: "Jusqu'à nouveau choix ou suppression des données du site",
+  },
+  {
+    key: "calvis_consent",
+    content: "La valeur 1 après acceptation du bandeau",
+    purpose: "Ne plus afficher le bandeau d'information",
+    retention: "Jusqu'à suppression des données du site",
+  },
+];
 
-      <Section title="Le principe : 0 serveur, 0 compte, 0 tracker">
+const SECTIONS: LegalSection[] = [
+  {
+    id: "essentiel",
+    title: "L'essentiel",
+    icon: ShieldCheck,
+    body: (
+      <>
+        <div className="grid gap-3 sm:grid-cols-4">
+          {ZERO_STATS.map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-input border border-line bg-surface p-4 shadow-sm"
+            >
+              <p className="text-2xl leading-8 font-semibold tracking-tight text-brand-strong">
+                {stat.value}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted">{stat.label}</p>
+            </div>
+          ))}
+        </div>
         <p>
-          Calvis est une application 100% frontend. Nous n'avons aucun serveur qui recoit tes
-          donnees, aucun compte a creer, aucun tracker, aucun cookie de suivi, aucune publicite et
-          aucun outil d'analytics. Tout ce que tu fais reste dans ton navigateur.
+          Calvis fonctionne entièrement dans ton navigateur. Aucune clé ni aucun message n'est
+          envoyé à l'éditeur : les échanges avec Google partent directement de ton appareil.
         </p>
-      </Section>
-
-      <Section title="Ce qui est stocke localement (localStorage)">
+      </>
+    ),
+  },
+  {
+    id: "identite",
+    title: "Qui traite quoi",
+    body: (
+      <>
         <p>
-          Calvis stocke uniquement les donnees suivantes, dans le stockage local de ton navigateur.
-          Tu peux tout supprimer a tout moment en vidant les donnees du site dans ton navigateur.
+          Calvis est un projet d'ASSVA Code. L'éditeur n'exploite aucun serveur applicatif Calvis et
+          ne reçoit ni ta clé API, ni le contenu de tes discussions.
         </p>
-        <div className="mt-4 overflow-hidden rounded-2xl border border-blue-100 dark:border-blue-900/60">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-blue-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-[#0F1F42] dark:text-slate-400">
-              <tr>
-                <th className="px-4 py-2.5">Cle</th>
-                <th className="px-4 py-2.5">Contenu</th>
+        <p>
+          L'application est publiée sur Cloudflare Pages. Cloudflare, en tant qu'hébergeur, traite
+          les journaux techniques nécessaires à la livraison et à la sécurité du site, décrits plus
+          bas. Google traite les données envoyées à son API, décrites dans la section « Ce qui part
+          chez Google ».
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "stockage",
+    title: "Ce qui reste dans ton navigateur",
+    icon: FileText,
+    body: (
+      <>
+        <p>
+          Calvis n'utilise ni base de données serveur, ni cookie de suivi. Les éléments suivants
+          sont stockés dans ce navigateur, uniquement : tes discussions dans{" "}
+          <strong>IndexedDB</strong>, le reste dans le <strong>localStorage</strong>.
+        </p>
+        <div className="-mx-1 overflow-x-auto px-1 pb-1">
+          <table className="w-full min-w-[44rem] border-collapse text-left text-sm leading-6">
+            <thead>
+              <tr className="text-[11px] tracking-[0.12em] text-muted uppercase">
+                <th scope="col" className="py-2 pr-4 font-medium">
+                  Clé de stockage
+                </th>
+                <th scope="col" className="py-2 pr-4 font-medium">
+                  Contenu
+                </th>
+                <th scope="col" className="py-2 pr-4 font-medium">
+                  Finalité
+                </th>
+                <th scope="col" className="py-2 font-medium">
+                  Conservation
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-blue-100 bg-white dark:divide-blue-900/60 dark:bg-[#0A152E]">
-              {rows.map(([k, v]) => (
-                <tr key={k}>
-                  <td className="px-4 py-2.5 font-mono text-xs text-blue-700 dark:text-blue-300">{k}</td>
-                  <td className="px-4 py-2.5 text-slate-600 dark:text-slate-400">{v}</td>
+            <tbody>
+              {STORAGE_ROWS.map((row) => (
+                <tr key={row.key} className="border-t border-line align-top">
+                  <th
+                    scope="row"
+                    className="py-2.5 pr-4 font-medium whitespace-nowrap text-brand-strong"
+                  >
+                    {row.key}
+                  </th>
+                  <td className="py-2.5 pr-4 text-muted">{row.content}</td>
+                  <td className="py-2.5 pr-4 text-muted">{row.purpose}</td>
+                  <td className="py-2.5 text-muted">{row.retention}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </Section>
-
-      <Section title="Ce qui part chez Google, et seulement au clic Envoyer">
         <p>
-          Quand tu cliques sur Envoyer, ton navigateur appelle directement l'API Google Generative
-          Language avec TA cle. Sont transmis a Google : ton message, l'historique de la discussion
-          en cours, et ta cle API dans l'URL de la requete. Rien d'autre. Calvis n'intervient pas
-          dans cet echange : il n'y a aucun intermediaire.
+          Tu peux effacer ces éléments à tout moment depuis Calvis avec « Déconnecter » et « Tout
+          effacer », ou depuis les réglages de ton navigateur. Le stockage local n'est pas chiffré.
         </p>
-      </Section>
-
-      <Section title="Mineurs de 16 ans">
+      </>
+    ),
+  },
+  {
+    id: "google",
+    title: "Ce qui part chez Google, et seulement au clic sur Envoyer",
+    body: (
+      <>
         <p>
-          Le service n'est pas destine aux mineurs de moins de 16 ans sans accord d'un responsable
-          legal.
+          <strong>
+            Le contenu de tes messages et l'historique de la discussion sont envoyés à Google
+            uniquement au clic sur Envoyer.
+          </strong>{" "}
+          Google renvoie la réponse générée, qui est ensuite stockée localement.
         </p>
-      </Section>
-
-      <Section title="Tes droits">
         <p>
-          Tes donnees etant stockees uniquement chez toi, tu en as le controle total : tu peux les
-          consulter, les exporter ou les detruire en supprimant les donnees du site dans les
-          parametres de ton navigateur, ou en utilisant le bouton Deconnecter pour retirer ta cle.
+          Si tu actives « Recherche Google », Gemini peut aussi lancer des recherches à partir de
+          tes messages.
         </p>
-      </Section>
-
-      <Section title="Securite">
         <p>
-          Ta cle n'est jamais envoyee a nos serveurs (nous n'en avons pas), jamais loggee, jamais
-          partagee. Les echanges avec Google se font en HTTPS direct depuis ton navigateur. Ne
-          partage jamais ta cle : si elle est exposee, revoque-la sur Google AI Studio.
+          Ta clé API est transmise directement à Google pour lister les modèles, vérifier l'accès à
+          ta clé, actualiser la liste des modèles et générer les réponses. Aucune requête ne passe
+          par un serveur Calvis.
         </p>
-      </Section>
+        <p>
+          <strong>
+            Avec une clé gratuite, Google peut utiliser tes messages et les réponses pour améliorer
+            ses produits.
+          </strong>{" "}
+          Avec une clé payante, ils ne servent pas à cela. Détails dans les{" "}
+          <a
+            href="https://ai.google.dev/gemini-api/terms"
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            conditions de l'API Gemini
+          </a>
+          .
+        </p>
+        <p>
+          Google, en tant que fournisseur de Gemini et de l'API Generative Language, traite ces
+          données selon sa propre politique. Consulte la{" "}
+          <a href={GEMINI_PRIVACY_URL} target="_blank" rel="noreferrer noopener">
+            politique de confidentialité de Google
+          </a>{" "}
+          et les conditions de{" "}
+          <a href={GOOGLE_AI_STUDIO_URL} target="_blank" rel="noreferrer noopener">
+            Google AI Studio
+          </a>
+          .
+        </p>
+        <p>
+          N'écris pas dans Calvis de données que tu ne souhaiterais pas transmettre à Google. Calvis
+          n'est pas affilié à Google ni à Google LLC.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "hebergement",
+    title: "Hébergement et journaux techniques",
+    body: (
+      <p>
+        Le site statique Calvis est hébergé par Cloudflare, Inc. (101 Townsend St, San Francisco, CA
+        94107, USA). Comme pour tout site, l'hébergeur peut traiter des journaux techniques (adresse
+        IP, date et heure, type de navigateur, ressource demandée) pour livrer les fichiers,
+        prévenir les abus et assurer la sécurité, selon sa propre politique. Calvis n'utilise aucun
+        outil de mesure d'audience ni aucun traceur publicitaire.
+      </p>
+    ),
+  },
+  {
+    id: "mineurs",
+    title: "Mineurs",
+    body: (
+      <p>
+        Calvis s'adresse aux personnes âgées de <strong>16 ans ou plus</strong>. Si tu as moins de
+        16 ans, n'utilise pas ce service. Les conditions d'âge de Google AI Studio et de Gemini
+        s'appliquent en complément pour l'usage de ta clé.
+      </p>
+    ),
+  },
+  {
+    id: "droits",
+    title: "Tes droits",
+    body: (
+      <>
+        <p>
+          Les règles européennes sur les données personnelles te donnent des droits d'accès, de
+          rectification, d'effacement, de limitation, d'opposition et de portabilité. Calvis ne
+          conservant aucune donnée sur un serveur, tu les exerces directement :
+        </p>
+        <ul className={LIST_CLASS}>
+          <li>consulte et supprime ton historique depuis la barre latérale de Calvis ;</li>
+          <li>supprime ta clé avec « Déconnecter » ou via les réglages de ton navigateur ;</li>
+          <li>
+            révoque ta clé API à tout moment dans{" "}
+            <a href={GOOGLE_AI_STUDIO_URL} target="_blank" rel="noreferrer noopener">
+              Google AI Studio
+            </a>
+            ;
+          </li>
+          <li>
+            pour les données envoyées à Google, exerce tes droits auprès de Google selon la
+            politique liée ci-dessus. Pour les journaux de l'hébergeur, compte tenu de sa politique.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "securite",
+    title: "Sécurité",
+    body: (
+      <ul className={LIST_CLASS}>
+        <li>
+          Ta clé et ton historique sont stockés localement, en clair : toute personne ou extension
+          ayant accès à ce navigateur peut les lire. Utilise un appareil de confiance.
+        </li>
+        <li>Ne partage jamais ta clé API et ne la publie dans aucune capture ou discussion.</li>
+        <li>
+          Si ta clé est exposée ou volée, révoque-la immédiatement dans Google AI Studio et
+          génère-en une nouvelle.
+        </li>
+        <li>
+          Calvis dialogue directement avec Google en HTTPS. Aucun système ne peut toutefois garantir
+          une sécurité absolue.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "evolution",
+    title: "Évolution de cette politique",
+    body: (
+      <p>
+        Cette politique peut évoluer avec Calvis. La version en vigueur est toujours celle publiée
+        sur cette page, avec sa date de mise à jour. Nous t'invitons à la consulter périodiquement
+        pour connaître les éventuelles évolutions.
+      </p>
+    ),
+  },
+];
 
-      <div className="mt-8 flex items-center gap-2 rounded-2xl border border-blue-100 bg-white p-4 text-sm text-slate-600 dark:border-blue-900/60 dark:bg-[#0A152E] dark:text-slate-400">
-        <FileText size={16} className="shrink-0 text-blue-600 dark:text-blue-300" />
-        Une question sur cette page ? Tout est decrit dans les Mentions legales de Calvis.
-      </div>
-    </article>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function PrivacyPage() {
   return (
-    <section className="mt-8">
-      <h2 className="text-lg font-semibold text-blue-700 dark:text-blue-200">{title}</h2>
-      <div className="mt-2 flex flex-col gap-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
-        {children}
-      </div>
-    </section>
+    <LegalShell
+      title="Politique de Confidentialité - Calvis"
+      icon={ShieldCheck}
+      intro="Cette politique explique ce qui reste sur ton appareil, ce qui part chez Google et les choix qui restent les tiens. En résumé : Calvis ne collecte rien."
+      sections={SECTIONS}
+    />
   );
 }

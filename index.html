@@ -2,22 +2,41 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Calvis. Ton IA, ta clé, tes rèules. Discute avec Gemini avec ta propre clé Google AI Studio, sans compte, sans serveur, sans tracking." />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#EFF6FF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#050B1A" media="(prefers-color-scheme: dark)" />
+    <meta
+      name="description"
+      content="Calvis - Ton IA, ta clé, tes règles. Discute avec Gemini grâce à ta propre clé API Google AI Studio."
+    />
+    <meta property="og:title" content="Calvis" />
+    <meta property="og:description" content="Ton IA, ta clé, tes règles." />
+    <meta property="og:type" content="website" />
     <title>Calvis</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/png" href="/icon.png" />
     <script>
       (function () {
+        var root = document.documentElement;
         try {
-          var t = localStorage.getItem('calvis_theme') || 'system';
+          var stored = window.localStorage.getItem("calvis_theme");
+          var theme = stored === "light" || stored === "dark" ? stored : "system";
           var dark =
-            t === 'dark' ||
-            (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          document.documentElement.classList.toggle('dark', dark);
-        } catch (e) {}
+            theme === "dark" ||
+            (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          root.classList.toggle("dark", dark);
+          root.dataset.theme = theme;
+          root.style.backgroundColor = dark ? "#050B1A" : "#EFF6FF";
+          root.style.colorScheme = dark ? "dark" : "light";
+        } catch (error) {
+          var fallbackDark =
+            window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          root.classList.toggle("dark", !!fallbackDark);
+          root.dataset.theme = "system";
+        }
       })();
     </script>
   </head>

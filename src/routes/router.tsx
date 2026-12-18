@@ -1,18 +1,20 @@
-import { createBrowserRouter } from 'react-router-dom';
-import { Layout } from '../components/layout/Layout';
-import HomePage from '../pages/HomePage';
-import PrivacyPage from '../pages/PrivacyPage';
-import TermsPage from '../pages/TermsPage';
-import LegalPage from '../pages/LegalPage';
+import { createBrowserRouter, Navigate } from "react-router-dom";
+import { Layout } from "@/components/layout/Layout";
+import { HomePage } from "@/pages/HomePage";
+import LegalPage from "@/pages/LegalPage";
+import PrivacyPage from "@/pages/PrivacyPage";
+import TermsPage from "@/pages/TermsPage";
 
 export const router = createBrowserRouter([
   {
+    path: "/",
     element: <Layout />,
     children: [
-      { path: '/', element: <HomePage /> },
-      { path: '/confidentialite', element: <PrivacyPage /> },
-      { path: '/conditions', element: <TermsPage /> },
-      { path: '/mentions-legales', element: <LegalPage /> },
+      { index: true, element: <HomePage /> },
+      { path: "confidentialite", element: <PrivacyPage /> },
+      { path: "conditions", element: <TermsPage /> },
+      { path: "mentions-legales", element: <LegalPage /> },
+      { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
 ]);

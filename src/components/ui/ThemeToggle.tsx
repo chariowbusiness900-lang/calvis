@@ -1,22 +1,30 @@
-import { Moon, Sun } from 'lucide-react';
-import { useTheme } from '../../hooks/useTheme';
-import { useUIStore } from '../../stores/useUIStore';
+import { Moon, Sun } from "lucide-react";
+import { useTheme } from "@/hooks/useTheme";
+import { cn } from "@/lib/utils";
 
-export function ThemeToggle() {
-  const { resolved } = useTheme();
-  const theme = useUIStore((s) => s.theme);
-  const setTheme = useUIStore((s) => s.setTheme);
-
-  const next = () => setTheme(resolved === 'dark' ? 'light' : 'dark');
+export function ThemeToggle({ className }: { className?: string }) {
+  const { resolvedTheme, toggleTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const label = isDark ? "Mode clair" : "Mode sombre";
 
   return (
     <button
-      onClick={next}
-      aria-label={resolved === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
-      title={theme === 'system' ? 'Mode : systeme (cliquer pour forcer)' : `Mode : ${resolved}`}
-      className="rounded-xl border border-blue-100 bg-white p-2 text-blue-600 transition-colors hover:bg-blue-100 dark:border-blue-900 dark:bg-[#0A152E] dark:text-blue-300 dark:hover:bg-[#0F1F42]"
+      type="button"
+      onClick={toggleTheme}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-btn border border-line-strong bg-brand-soft px-3 text-[13px] font-medium text-brand-accent transition-colors hover:bg-brand-tint",
+        "focus-visible:ring-2 focus-visible:ring-brand/45 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas focus-visible:outline-none",
+        className,
+      )}
     >
-      {resolved === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+      {isDark ? (
+        <Sun className="h-4 w-4" aria-hidden="true" />
+      ) : (
+        <Moon className="h-4 w-4" aria-hidden="true" />
+      )}
+      <span className="hidden sm:inline">{label}</span>
     </button>
   );
 }

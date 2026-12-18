@@ -1,33 +1,46 @@
-import { Search, X } from 'lucide-react';
+import { Search, X } from "lucide-react";
+import { useId, type Ref } from "react";
 
-interface SearchHistoryProps {
+type SearchHistoryProps = {
   value: string;
-  onChange: (v: string) => void;
-}
+  onChange: (value: string) => void;
+  inputRef?: Ref<HTMLInputElement>;
+};
 
-export function SearchHistory({ value, onChange }: SearchHistoryProps) {
+export function SearchHistory({ value, onChange, inputRef }: SearchHistoryProps) {
+  const inputId = useId();
+
   return (
     <div className="relative">
+      <label htmlFor={inputId} className="sr-only">
+        Rechercher dans les discussions
+      </label>
       <Search
-        size={15}
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+        className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted"
+        aria-hidden="true"
       />
       <input
-        type="text"
+        ref={inputRef}
+        id={inputId}
+        type="search"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(event) => onChange(event.target.value)}
         placeholder="Rechercher une discussion"
-        className="w-full rounded-xl border border-blue-100 bg-blue-50 py-2 pl-9 pr-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600/30 dark:border-blue-900 dark:bg-[#0F1F42] dark:text-blue-50 dark:placeholder:text-slate-500"
+        autoComplete="off"
+        spellCheck={false}
+        className="h-10 w-full rounded-input border border-line bg-field pr-9 pl-9 text-sm text-ink transition-colors placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
       />
-      {value !== '' && (
+      {value !== "" ? (
         <button
-          onClick={() => onChange('')}
+          type="button"
+          onClick={() => onChange("")}
           aria-label="Effacer la recherche"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-blue-100 dark:hover:bg-blue-900/40"
+          title="Effacer la recherche"
+          className="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-brand/45 focus-visible:outline-none"
         >
-          <X size={13} />
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
-      )}
+      ) : null}
     </div>
   );
 }

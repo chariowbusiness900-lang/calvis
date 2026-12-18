@@ -1,11 +1,19 @@
-import { z } from 'zod';
+import { z } from "zod";
+import { idbGet, idbSet } from "@/lib/db";
+import { STORAGE_KEYS, TEMPERATURE_OPTIONS } from "@/lib/constants";
+import type { Temperature } from "@/types/api";
+import type { Chat, ChatMessage } from "@/types/chat";
+import type { Theme } from "@/types/ui";
 
-const messageSchema = z.object({
+const chatMessageSchema = z.object({
   id: z.string(),
-  role: z.enum(['user', 'model']),
+  role: z.enum(["user", "model"]),
   content: z.string(),
-  model: z.string().optional(),
   createdAt: z.number(),
+  modelId: z.string().optional(),
+  modelLabel: z.string().optional(),
+  sources: z.array(z.object({ title: z.string(), uri: z.string() })).optional(),
+  searchHtml: z.string().optional(),
 });
 
 const chatSchema = z.object({
@@ -13,50 +21,149 @@ const chatSchema = z.object({
   title: z.string(),
   createdAt: z.number(),
   updatedAt: z.number(),
-  messages: z.array(messageSchema),
+  messages: z.array(chatMessageSchema),
 });
 
-export const chatsSchema = z.array(chatSchema);
-export type StoredChat = z.infer<typeof chatSchema>;
+const chatsSchema = z.array(chatSchema);
 
-export function loadJson<T>(key: string, schema: z.ZodType<T>, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return schema.parse(JSON.parse(raw));
-  } catch {
-    return fallback;
-  }
-}
+const THEMES: readonly Theme[] = ["light", "dark", "system"];
 
-export function saveJson(key: string, value: unknown): void {
+function getItem(key: string): string | null {
+  if (typeof window === "undefined") return null;
   try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Stockage indisponible (navigation privee) : on ignore silencieusement.
-  }
-}
-
-export function readRaw(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-export function writeRaw(key: string, value: string): void {
+function setItem(key: string, value: string): boolean {
+  if (typeof window === "undefined") return false;
   try {
-    localStorage.setItem(key, value);
+    window.localStorage.setItem(key, value);
+    return true;
   } catch {
-    // Stockage indisponible : on ignore silencieusement.
+    return false;
   }
 }
 
-export function removeRaw(key: string): void {
+function removeItem(key: string): void {
+  if (typeof window === "undefined") return;
   try {
-    localStorage.removeItem(key);
+    window.localStorage.removeItem(key);
   } catch {
-    // Stockage indisponible : on ignore silencieusement.
+    // Le stockage peut être indisponible (navigation privée, politique du navigateur).
   }
+}
+
+export function readApiKey(): string | null {
+  const value = getItem(STORAGE_KEYS.apiKey);
+  return value === null || value === "" ? null : value;
+}
+
+export function writeApiKey(key: string): boolean {
+  return setItem(STORAGE_KEYS.apiKey, key);
+}
+
+export function clearApiKey(): void {
+  removeItem(STORAGE_KEYS.apiKey);
+}
+
+function parseChats(value: unknown): Chat[] {
+  const result = chatsSchema.safeParse(value);
+  if (!result.success) return [];
+  return result.data.map((chat) => ({
+    ...chat,
+    messages: chat.messages.map((message): ChatMessage => ({ ...message })),
+  }));
+}
+
+/** Historique écrit par les versions précédentes dans localStorage. */
+function readLegacyChats(): Chat[] {
+  const raw = getItem(STORAGE_KEYS.chats);
+  if (!raw) return [];
+  try {
+    return parseChats(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+// Si la lecture échoue, on n'écrit plus : cela écraserait un historique encore présent.
+let chatsReadFailed = false;
+
+export async function readChats(): Promise<Chat[]> {
+  try {
+    const stored = await idbGet(STORAGE_KEYS.chats);
+    if (stored !== undefined) return parseChats(stored);
+  } catch {
+    chatsReadFailed = true;
+    return readLegacyChats();
+  }
+  const legacy = readLegacyChats();
+  // L'ancienne copie n'est supprimée qu'une fois la nouvelle enregistrée.
+  if (legacy.length > 0 && (await writeChats(legacy))) removeItem(STORAGE_KEYS.chats);
+  return legacy;
+}
+
+export async function writeChats(chats: Chat[]): Promise<boolean> {
+  if (chatsReadFailed) return false;
+  try {
+    await idbSet(STORAGE_KEYS.chats, chatsSchema.parse(chats));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readWebSearch(): boolean {
+  return getItem(STORAGE_KEYS.webSearch) === "1";
+}
+
+export function writeWebSearch(enabled: boolean): boolean {
+  return setItem(STORAGE_KEYS.webSearch, enabled ? "1" : "0");
+}
+
+export function readInstruction(): string {
+  return getItem(STORAGE_KEYS.instruction) ?? "";
+}
+
+export function writeInstruction(value: string): boolean {
+  return setItem(STORAGE_KEYS.instruction, value);
+}
+
+export function readConsent(): boolean {
+  return getItem(STORAGE_KEYS.consent) === "1";
+}
+
+export function writeConsent(): boolean {
+  return setItem(STORAGE_KEYS.consent, "1");
+}
+
+export function readTheme(): Theme {
+  const value = getItem(STORAGE_KEYS.theme);
+  return THEMES.includes(value as Theme) ? (value as Theme) : "system";
+}
+
+export function writeTheme(theme: Theme): boolean {
+  return setItem(STORAGE_KEYS.theme, theme);
+}
+
+export function readModelPreference(): string | null {
+  const value = getItem(STORAGE_KEYS.model);
+  return value === null || value === "" ? null : value;
+}
+
+export function writeModelPreference(modelId: string): boolean {
+  return setItem(STORAGE_KEYS.model, modelId);
+}
+
+export function readTemperaturePreference(): Temperature {
+  const raw = getItem(STORAGE_KEYS.temperature);
+  if (raw === null) return 0.7;
+  return TEMPERATURE_OPTIONS.find((option) => option === Number(raw)) ?? 0.7;
+}
+
+export function writeTemperaturePreference(temperature: Temperature): boolean {
+  return setItem(STORAGE_KEYS.temperature, String(temperature));
 }

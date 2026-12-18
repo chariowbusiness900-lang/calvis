@@ -1,45 +1,66 @@
-import { useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
-import { Header } from './Header';
-import { Footer } from './Footer';
-import { Sidebar } from './Sidebar';
-import { ConsentBanner } from '../ui/ConsentBanner';
-import { useAuthStore } from '../../stores/useAuthStore';
-import { useChatStore } from '../../stores/useChatStore';
-import { useUIStore } from '../../stores/useUIStore';
-import { useModelStore } from '../../stores/useModelStore';
+import { useEffect, useRef } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import { InstructionModal } from "@/components/chat/InstructionModal";
+import { ChangeKeyModal } from "@/components/key/ChangeKeyModal";
+import { Footer } from "@/components/layout/Footer";
+import { Header } from "@/components/layout/Header";
+import { Sidebar } from "@/components/layout/Sidebar";
+import { ConsentBanner } from "@/components/ui/ConsentBanner";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useUIStore } from "@/stores/useUIStore";
 
 export function Layout() {
-  const apiKey = useAuthStore((s) => s.apiKey);
-  const hydrateAuth = useAuthStore((s) => s.hydrate);
-  const hydrateChats = useChatStore((s) => s.hydrate);
-  const hydrateUI = useUIStore((s) => s.hydrate);
-  const hydrateModel = useModelStore((s) => s.hydrate);
   const location = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+
+  const apiKey = useAuthStore((state) => state.apiKey);
+  const closeSidebar = useUIStore((state) => state.closeSidebar);
+  const closeChangeKeyModal = useUIStore((state) => state.closeChangeKeyModal);
+  const closeInstructionModal = useUIStore((state) => state.closeInstructionModal);
+
+  const showSidebar = apiKey !== null && location.pathname === "/";
 
   useEffect(() => {
-    hydrateUI();
-    hydrateModel();
-    hydrateChats();
-    void hydrateAuth();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    mainRef.current?.scrollTo({ top: 0 });
+    closeSidebar();
+    closeChangeKeyModal();
+    closeInstructionModal();
+  }, [location.pathname, closeSidebar, closeChangeKeyModal, closeInstructionModal]);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    const update = () => {
+      if (viewport.scale !== 1) return;
+      root.style.setProperty("--app-height", `${viewport.height}px`);
+      window.scrollTo(0, 0);
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      root.style.removeProperty("--app-height");
+    };
   }, []);
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [location.pathname]);
-
   return (
-    <div className="flex min-h-screen flex-col bg-blue-50 text-slate-900 dark:bg-[#050B1A] dark:text-blue-50">
+    <div className="flex h-[var(--app-height,100dvh)] flex-col overflow-hidden bg-canvas text-ink">
       <Header />
+
       <div className="flex min-h-0 flex-1">
-        {apiKey && <Sidebar />}
-        <main className="min-w-0 flex-1">
+        {showSidebar ? <Sidebar /> : null}
+        <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
           <Outlet />
         </main>
       </div>
-      <Footer />
+
+      {showSidebar ? null : <Footer />}
       <ConsentBanner />
+      {apiKey ? <ChangeKeyModal /> : null}
+      {apiKey ? <InstructionModal /> : null}
     </div>
   );
 }

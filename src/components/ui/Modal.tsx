@@ -1,51 +1,108 @@
-import type { ReactNode } from 'react';
-import { useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { X } from "lucide-react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Button } from "@/components/ui/Button";
 
-interface ModalProps {
-  open: boolean;
+type ModalProps = {
   title: string;
   onClose: () => void;
   children: ReactNode;
-}
+};
 
-export function Modal({ open, title, onClose, children }: ModalProps) {
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    onCloseRef.current = onClose;
+  });
 
-  if (!open) return null;
+  useEffect(() => {
+    const panel = panelRef.current;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const autofocusTarget = panel?.querySelector<HTMLElement>("[data-modal-autofocus]");
+    (autofocusTarget ?? panel)?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !panel) return;
+
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (element) => element.offsetParent !== null,
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === panel)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus();
+    };
+  }, []);
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      role="presentation"
+      className="calvis-fade-enter fixed inset-0 z-[70] flex items-center justify-center bg-overlay p-4 backdrop-blur-sm"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <div
-        className="absolute inset-0 bg-blue-950/40 backdrop-blur-sm"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className="relative w-full max-w-md rounded-2xl border border-blue-100 bg-white p-6 shadow-sm dark:border-blue-900/60 dark:bg-[#0A152E]"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="w-full max-w-md rounded-card border border-line bg-surface shadow-sm outline-none"
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-blue-700 dark:text-blue-300">{title}</h2>
-          <button
-            onClick={onClose}
-            aria-label="Fermer"
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-blue-100 dark:text-slate-400 dark:hover:bg-[#0F1F42]"
+        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
+          <h2
+            id={titleId}
+            className="pt-1 text-lg leading-6 font-semibold tracking-tight text-brand-strong"
           >
-            <X size={18} />
-          </button>
+            {title}
+          </h2>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 px-0"
+            aria-label="Fermer la fenêtre"
+            title="Fermer"
+            onClick={onClose}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
         </div>
-        {children}
+        <div className="px-5 py-5 sm:px-6">{children}</div>
       </div>
     </div>,
     document.body,

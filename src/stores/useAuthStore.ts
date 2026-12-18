@@ -1,69 +1,29 @@
-import { create } from 'zustand';
-import { fetchModels, GeminiError } from '../lib/gemini';
-import { readRaw, removeRaw, writeRaw } from '../lib/storage';
-import { STORAGE_KEYS } from '../lib/constants';
-import type { GeminiModel } from '../types/api';
+import { create } from "zustand";
+import { clearApiKey, readApiKey, writeApiKey } from "@/lib/storage";
 
-export type AuthStatus = 'idle' | 'connecting' | 'connected' | 'error';
-
-interface AuthState {
+type AuthState = {
   apiKey: string | null;
-  status: AuthStatus;
-  models: GeminiModel[];
-  error: string | null;
-  hydrate: () => Promise<void>;
-  connect: (key: string) => Promise<boolean>;
+  connect: (rawKey: string) => string | null;
   disconnect: () => void;
-  refreshModels: () => Promise<void>;
-}
+};
 
-export const useAuthStore = create<AuthState>((set, get) => ({
-  apiKey: null,
-  status: 'idle',
-  models: [],
-  error: null,
+/**
+ * Seule règle d'admission : la clé ne doit pas être vide après trim().
+ * Aucun préfixe, aucune longueur, aucun format, aucun caractère n'est contrôlé.
+ */
+export const useAuthStore = create<AuthState>((set) => ({
+  apiKey: readApiKey(),
 
-  hydrate: async () => {
-    const key = readRaw(STORAGE_KEYS.apiKey);
-    if (!key || key.trim() === '') return;
-    set({ apiKey: key, status: 'connecting' });
-    await get().refreshModels();
-  },
-
-  connect: async (rawKey: string) => {
+  connect: (rawKey) => {
     const key = rawKey.trim();
-    if (key === '') {
-      set({ status: 'error', error: 'Colle ta clé API.' });
-      return false;
-    }
-    writeRaw(STORAGE_KEYS.apiKey, key);
-    set({ apiKey: key, status: 'connecting', error: null });
-    try {
-      const models = await fetchModels(key);
-      set({ models, status: 'connected', error: null });
-      return true;
-    } catch (e) {
-      const message = e instanceof GeminiError ? e.message : 'Erreur inconnue.';
-      set({ status: 'error', error: message });
-      return false;
-    }
+    if (key === "") return null;
+    writeApiKey(key);
+    set({ apiKey: key });
+    return key;
   },
 
   disconnect: () => {
-    removeRaw(STORAGE_KEYS.apiKey);
-    set({ apiKey: null, status: 'idle', models: [], error: null });
-  },
-
-  refreshModels: async () => {
-    const key = get().apiKey;
-    if (!key) return;
-    set({ status: 'connecting', error: null });
-    try {
-      const models = await fetchModels(key);
-      set({ models, status: 'connected', error: null });
-    } catch (e) {
-      const message = e instanceof GeminiError ? e.message : 'Erreur inconstant.';
-      set({ status: 'error', error: message });
-    }
+    clearApiKey();
+    set({ apiKey: null });
   },
 }));

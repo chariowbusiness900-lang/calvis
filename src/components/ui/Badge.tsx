@@ -1,28 +1,28 @@
-import type { ReactNode } from 'react';
-import { cn } from '../../lib/utils';
+import type { HTMLAttributes } from "react";
+import { cn } from "@/lib/utils";
 
-interface BadgeProps {
-  children: ReactNode;
-  tone?: 'blue' | 'green' | 'red';
-  className?: string;
-}
+type BadgeTone = "neutral" | "brand" | "success" | "danger";
 
-const tones = {
-  blue: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-  green: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
-  red: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
+const TONES: Record<BadgeTone, string> = {
+  neutral: "border-line bg-field text-muted",
+  brand: "border-line-strong bg-brand-soft text-brand-strong",
+  success: "border-transparent bg-success-bg text-success-fg",
+  danger: "border-danger-border bg-danger-soft text-danger",
 };
 
-export function Badge({ children, tone = 'blue', className }: BadgeProps) {
+export function Badge({
+  tone = "neutral",
+  className,
+  ...props
+}: HTMLAttributes<HTMLSpanElement> & { tone?: BadgeTone }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
-        tones[tone],
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs leading-none font-medium whitespace-nowrap",
+        TONES[tone],
         className,
       )}
-    >
-      {children}
-    </span>
+      {...props}
+    />
   );
 }
