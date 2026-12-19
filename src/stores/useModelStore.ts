@@ -56,9 +56,9 @@ function pickSelectedModel(models: GeminiModel[], previousId: string | null): st
   if (previousId && models.some((model) => model.id === previousId)) return previousId;
 
   const preferred =
-    models.find((model) => model.id === "gemini-3.5-flash") ??
-    models.find((model) => model.id.includes("3.5") && /flash/i.test(model.id)) ??
-    models.find((model) => model.id.includes("3.5")) ??
+    models.find((model) => model.id === "gemini-3.8-flash") ??
+    models.find((model) => model.id.includes("3.8") && /flash/i.test(model.id)) ??
+    models.find((model) => model.id.includes("3.8")) ??
     models[0];
   return preferred?.id ?? null;
 }
