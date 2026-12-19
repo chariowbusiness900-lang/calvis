@@ -2,13 +2,14 @@ import type { GeminiModel, Temperature } from "@/types/api";
 
 export const APP_NAME = "Calvis";
 export const COMPANY_NAME = "ASSVA Code";
-export const TAGLINE = "Ton IA, ta clé, tes règles.";
+export const TAGLINE = "Ton IA, ta clÃ©, tes rÃ¨gles.";
 export const PROJECT_LINE = "Un projet d'ASSVA Code";
-export const COPYRIGHT_LINE = "© 2026 Calvis - Un projet d'ASSVA Code";
+export const COPYRIGHT_LINE = "Â© 2026 Calvis - Un projet d'ASSVA Code";
 
 export const GOOGLE_AI_STUDIO_URL = "https://aistudio.google.com/apikey";
 export const GEMINI_PRIVACY_URL = "https://policies.google.com/privacy";
 export const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
+export const GEMINI_API_REVISION = "2026-05-20";
 
 export const STORAGE_KEYS = {
   apiKey: "calvis_api_key",
@@ -22,7 +23,7 @@ export const STORAGE_KEYS = {
 } as const;
 
 export const SYSTEM_INSTRUCTION =
-  "Tu es Calvis, un assistant utile, clair et respectueux. Réponds en français sauf si l'utilisateur écrit dans une autre langue. Sois précis, concis et honnête lorsque tu ne sais pas.";
+  "Tu es Calvis, un assistant utile, clair et respectueux. RÃ©ponds en franÃ§ais sauf si l'utilisateur Ã©crit dans une autre langue. Sois prÃ©cis, concis et honnÃªte lorsque tu ne sais pas.";
 
 export const TITLE_MAX_LENGTH = 40;
 export const EMPTY_CHAT_TITLE = "Nouvelle discussion";
@@ -33,41 +34,41 @@ export const CUSTOM_INSTRUCTION_MAX_LENGTH = 2000;
 export const TEMPERATURE_OPTIONS: readonly Temperature[] = [0, 0.7, 1];
 
 export const TEMPERATURE_LABELS: Record<Temperature, string> = {
-  0: "Précis",
-  0.7: "Équilibré",
-  1: "Créatif",
+  0: "PrÃ©cis",
+  0.7: "ÃquilibrÃ©",
+  1: "CrÃ©atif",
 };
 
 export const FALLBACK_MODELS: GeminiModel[] = [
   {
-    id: "gemini-3.5-flash",
-    displayName: "Gemini 3.5 Flash",
-    description: "Réponses rapides pour le quotidien.",
+    id: "gemini-3.8-flash",
+    displayName: "Gemini 3.8 Flash",
+    description: "RÃ©ponses rapides pour le quotidien.",
     supportedGenerationMethods: ["generateContent"],
   },
 ];
 
 export const ERROR_MESSAGES = {
-  emptyKey: "Colle ta clé API",
+  emptyKey: "Colle ta clÃ© API",
   invalidKey:
-    "Clé invalide. Vérifie que tu as bien copié toute la clé sur aistudio.google.com/apikey",
-  quotaExceeded: "Quota dépassé. Clique sur Changer de clé pour utiliser une nouvelle clé.",
+    "ClÃ© invalide. VÃ©rifie que tu as bien copiÃ© toute la clÃ© sur aistudio.google.com/apikey",
+  quotaExceeded: "Quota dÃ©passÃ©. Clique sur Changer de clÃ© pour utiliser une nouvelle clÃ©.",
   consentRequired:
-    "Tu dois accepter les Conditions et la Confidentialité de Calvis pour continuer.",
-  network: "Impossible de joindre Google. Vérifie ta connexion puis réessaie.",
-  server: "Google rencontre un problème temporaire. Réessaie dans un instant.",
-  blocked: "Réponse bloquée par les filtres de sécurité de Gemini. Reformule ta demande.",
-  emptyResponse: "Calvis n'a pas reçu de réponse exploitable. Réessaie dans un instant.",
+    "Tu dois accepter les Conditions et la ConfidentialitÃ© de Calvis pour continuer.",
+  network: "Impossible de joindre Google. VÃ©rifie ta connexion puis rÃ©essaie.",
+  server: "Google rencontre un problÃ¨me temporaire. RÃ©essaie dans un instant.",
+  blocked: "RÃ©ponse bloquÃ©e par les filtres de sÃ©curitÃ© de Gemini. Reformule ta demande.",
+  emptyResponse: "Calvis n'a pas reÃ§u de rÃ©ponse exploitable. RÃ©essaie dans un instant.",
   modelUnavailable:
-    "Le modèle choisi n'est pas disponible avec cette clé. Sélectionne un autre modèle ou actualise les modèles.",
-  noModel: "Aucun modèle disponible. Actualise les modèles ou change de clé.",
+    "Le modÃ¨le choisi n'est pas disponible avec cette clÃ©. SÃ©lectionne un autre modÃ¨le ou actualise les modÃ¨les.",
+  noModel: "Aucun modÃ¨le disponible. Actualise les modÃ¨les ou change de clÃ©.",
   emptyModels:
-    "Aucun modèle compatible n'a été trouvé pour ta clé. Une liste générique est utilisée ; certaines options peuvent être indisponibles.",
+    "Aucun modÃ¨le compatible n'a Ã©tÃ© trouvÃ© pour ta clÃ©. Une liste gÃ©nÃ©rique est utilisÃ©e ; certaines options peuvent Ãªtre indisponibles.",
   modelsUnavailable:
-    "Impossible de charger tes modèles pour le moment. Une liste générique est utilisée ; les appels peuvent échouer jusqu'à la prochaine actualisation.",
+    "Impossible de charger tes modÃ¨les pour le moment. Une liste gÃ©nÃ©rique est utilisÃ©e ; les appels peuvent Ã©chouer jusqu'Ã  la prochaine actualisation.",
   searchUnsupported:
-    "La requête avec recherche Google a été refusée. Désactive la recherche ou choisis un autre modèle.",
-  generic: "Une erreur inattendue est survenue. Réessaie dans un instant.",
+    "La requÃªte avec recherche Google a Ã©tÃ© refusÃ©e. DÃ©sactive la recherche ou choisis un autre modÃ¨le.",
+  generic: "Une erreur inattendue est survenue. RÃ©essaie dans un instant.",
   storageFailed:
-    "Impossible d'enregistrer l'historique dans ce navigateur (espace plein ou stockage bloqué). Cette discussion sera perdue au rechargement. Supprime d'anciennes discussions pour libérer de la place.",
+    "Impossible d'enregistrer l'historique dans ce navigateur (espace plein ou stockage bloquÃ©). Cette discussion sera perdue au rechargement. Supprime d'anciennes discussions pour libÃ©rer de la place.",
 } as const;
