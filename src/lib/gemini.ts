@@ -262,6 +262,15 @@ export async function streamContent(
     }
     throw new GeminiApiError("model_unavailable", ERROR_MESSAGES.searchUnsupported, 400);
   }
+  if (response.status === 429) {
+    // On affiche le détail renvoyé par Google : le quota de la recherche est
+    // distinct de celui de la clé et dépend du modèle.
+    const payload = await readJson(response);
+    const detail =
+      isRecord(payload) && isRecord(payload.error) ? asString(payload.error.message) : undefined;
+    const suffix = detail ? ` Détail Google : ${detail.slice(0, 300)}` : "";
+    throw new GeminiApiError("quota", `${ERROR_MESSAGES.quotaExceeded}${suffix}`, 429);
+  }
   if (!response.ok) throwForStatus(response.status);
   if (!response.body) {
     throw new GeminiApiError("empty_response", ERROR_MESSAGES.emptyResponse);
