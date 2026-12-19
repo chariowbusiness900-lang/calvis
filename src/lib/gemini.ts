@@ -1,11 +1,11 @@
 import {
   ERROR_MESSAGES,
   GEMINI_API_BASE,
+  GEMINI_API_REVISION,
   MAX_CONTEXT_MESSAGES,
   SYSTEM_INSTRUCTION,
 } from "@/lib/constants";
 import type {
-  GeminiContent,
   GeminiErrorInfo,
   GeminiErrorKind,
   GeminiModel,
@@ -14,14 +14,6 @@ import type {
 import type { ChatMessage, ChatSource } from "@/types/chat";
 
 const EXCLUDED_MODEL_TERMS = ["embedding", "image", "tts", "veo"] as const;
-const SAFETY_FINISH_REASONS = new Set([
-  "SAFETY",
-  "RECITATION",
-  "BLOCKLIST",
-  "PROHIBITED_CONTENT",
-  "SPII",
-  "IMAGE_SAFETY",
-]);
 
 export class GeminiApiError extends Error {
   readonly kind: GeminiErrorKind;
@@ -76,8 +68,8 @@ function throwForStatus(status: number): never {
 }
 
 /**
- * La clé voyage dans l'en-tête x-goog-api-key et non dans l'URL :
- * une URL finit dans les historiques, les journaux et les outils de développement.
+ * La clÃ© voyage dans l'en-tÃªte x-goog-api-key et non dans l'URL :
+ * une URL finit dans les historiques, les journaux et les outils de dÃ©veloppement.
  */
 async function request(
   url: string,
@@ -106,9 +98,9 @@ function isExcludedModel(id: string, displayName: string): boolean {
 
 function sortModels(models: GeminiModel[]): GeminiModel[] {
   return [...models].sort((a, b) => {
-    const aIs35 = a.id.includes("3.5");
-    const bIs35 = b.id.includes("3.5");
-    if (aIs35 !== bIs35) return aIs35 ? -1 : 1;
+    const aIsLatest = a.id.includes("3.8");
+    const bIsLatest = b.id.includes("3.8");
+    if (aIsLatest !== bIsLatest) return aIsLatest ? -1 : 1;
     return a.id.localeCompare(b.id);
   });
 }
@@ -157,70 +149,58 @@ export async function fetchModels(key: string): Promise<GeminiModel[]> {
   return sortModels(models);
 }
 
-function toContents(messages: ChatMessage[]): GeminiContent[] {
-  const merged: GeminiContent[] = [];
+/** Étape d'entrée du format Interactions API (mode stateless, store:false). */
+type InteractionStep = {
+  type: "user_input" | "model_output";
+  content: { type: "text"; text: string }[];
+};
+
+function toSteps(messages: ChatMessage[]): InteractionStep[] {
+  const merged: InteractionStep[] = [];
   for (const message of messages.slice(-MAX_CONTEXT_MESSAGES)) {
     if (message.content.trim() === "") continue;
-    const role: GeminiContent["role"] = message.role === "model" ? "model" : "user";
+    const type: InteractionStep["type"] = message.role === "model" ? "model_output" : "user_input";
     const last = merged[merged.length - 1];
-    if (last && last.role === role) {
-      last.parts.push({ text: message.content });
+    if (last && last.type === type) {
+      last.content.push({ type: "text", text: message.content });
       continue;
     }
-    merged.push({ role, parts: [{ text: message.content }] });
+    merged.push({ type, content: [{ type: "text", text: message.content }] });
   }
-  while (merged[0]?.role === "model") merged.shift();
+  while (merged[0]?.type === "model_output") merged.shift();
   return merged;
-}
-
-function extractText(payload: unknown): string | null {
-  if (!isRecord(payload)) return null;
-
-  const feedback = isRecord(payload.promptFeedback) ? payload.promptFeedback : null;
-  if (feedback && asString(feedback.blockReason)) return null;
-
-  const candidates: readonly unknown[] = Array.isArray(payload.candidates)
-    ? payload.candidates
-    : [];
-  const first = candidates[0];
-  if (!isRecord(first)) return null;
-
-  const finishReason = asString(first.finishReason);
-  if (finishReason && SAFETY_FINISH_REASONS.has(finishReason)) return null;
-
-  const content = isRecord(first.content) ? first.content : null;
-  const parts: readonly unknown[] = content && Array.isArray(content.parts) ? content.parts : [];
-  const text = parts
-    .filter(isRecord)
-    .map((part) => asString(part.text) ?? "")
-    .join("");
-
-  return text === "" ? null : text;
 }
 
 export type GeminiReply = { text: string; sources?: ChatSource[]; searchHtml?: string };
 
-/** Sources et suggestions de recherche renvoyées quand Gemini a consulté Google. */
-function extractGrounding(payload: unknown): { sources: ChatSource[]; searchHtml?: string } {
-  const candidate: unknown =
-    isRecord(payload) && Array.isArray(payload.candidates) ? payload.candidates[0] : null;
-  const metadata =
-    isRecord(candidate) && isRecord(candidate.groundingMetadata)
-      ? candidate.groundingMetadata
-      : null;
-  const chunks: readonly unknown[] =
-    metadata && Array.isArray(metadata.groundingChunks) ? metadata.groundingChunks : [];
+/**
+ * Sources et suggestions de recherche renvoyées quand Gemini a consulté Google.
+ * En Interactions API, les citations arrivent en annotations `url_citation` sur
+ * les blocs de texte `model_output`, et les suggestions en `search_suggestions`
+ * des étapes `google_search_result` : on parcourt l'événement récursivement.
+ */
+function collectGrounding(
+  value: unknown,
+  sources: Map<string, ChatSource>,
+  onSearchHtml: (html: string) => void,
+): void {
+  if (Array.isArray(value)) {
+    for (const item of value) collectGrounding(item, sources, onSearchHtml);
+    return;
+  }
+  if (!isRecord(value)) return;
 
-  const sources: ChatSource[] = [];
-  for (const chunk of chunks) {
-    if (!isRecord(chunk) || !isRecord(chunk.web)) continue;
-    const uri = asString(chunk.web.uri);
-    if (!uri?.startsWith("https://")) continue;
-    sources.push({ uri, title: asString(chunk.web.title) ?? uri });
+  const suggestions = asString(value.search_suggestions);
+  if (suggestions !== undefined) onSearchHtml(suggestions);
+
+  if (value.type === "url_citation") {
+    const uri = asString(value.url);
+    if (uri?.startsWith("https://")) {
+      sources.set(uri, { uri, title: asString(value.title) ?? uri });
+    }
   }
 
-  const entry = metadata && isRecord(metadata.searchEntryPoint) ? metadata.searchEntryPoint : null;
-  return { sources, searchHtml: entry ? asString(entry.renderedContent) : undefined };
+  for (const child of Object.values(value)) collectGrounding(child, sources, onSearchHtml);
 }
 
 function buildSystemInstruction(customInstruction: string): string {
@@ -230,7 +210,7 @@ function buildSystemInstruction(customInstruction: string): string {
 }
 
 /**
- * Appelle streamGenerateContent (SSE) et renvoie le texte complet.
+ * Appelle l'API Interactions (SSE, format stateless) et renvoie le texte complet.
  * onText reçoit le texte cumulé à chaque morceau reçu. Si signal est annulé,
  * l'erreur d'annulation d'origine est relancée : l'appelant garde le texte partiel.
  */
@@ -244,27 +224,31 @@ export async function streamContent(
   onText: (text: string) => void,
   signal: AbortSignal,
 ): Promise<GeminiReply> {
-  const contents = toContents(messages);
-  if (contents.length === 0) {
+  const input = toSteps(messages);
+  if (input.length === 0) {
     throw new GeminiApiError("empty_response", ERROR_MESSAGES.emptyResponse);
   }
 
   let response: Response;
   try {
-    response = await fetch(
-      `${apiUrl(`models/${encodeURIComponent(model)}:streamGenerateContent`)}?alt=sse`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
-          contents,
-          systemInstruction: { parts: [{ text: buildSystemInstruction(customInstruction) }] },
-          generationConfig: { temperature },
-          ...(webSearch ? { tools: [{ google_search: {} }] } : {}),
-        }),
-        signal,
+    response = await fetch(`${apiUrl("interactions")}?alt=sse`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": key,
+        "Api-Revision": GEMINI_API_REVISION,
       },
-    );
+      body: JSON.stringify({
+        model,
+        input,
+        system_instruction: buildSystemInstruction(customInstruction),
+        generation_config: { temperature },
+        stream: true,
+        store: false,
+        ...(webSearch ? { tools: [{ type: "google_search" }] } : {}),
+      }),
+      signal,
+    });
   } catch (cause) {
     if (signal.aborted) throw cause;
     throw new GeminiApiError("network", ERROR_MESSAGES.network);
@@ -291,6 +275,9 @@ export async function streamContent(
   let full = "";
   const sources = new Map<string, ChatSource>();
   let searchHtml: string | undefined;
+  // Type de l'étape en cours, indexé comme dans les événements `step.*` :
+  // les deltas de texte ne proviennent que des étapes `model_output`.
+  const stepTypes = new Map<number, string>();
 
   const handleEvent = (rawEvent: string) => {
     for (const line of rawEvent.split(/\r?\n/)) {
@@ -303,14 +290,36 @@ export async function streamContent(
       } catch {
         continue;
       }
-      const grounding = extractGrounding(parsed);
-      for (const source of grounding.sources) sources.set(source.uri, source);
-      searchHtml = grounding.searchHtml ?? searchHtml;
-      const chunk = extractText(parsed);
-      if (chunk !== null) {
-        full += chunk;
-        onText(full);
+      if (!isRecord(parsed)) continue;
+
+      if (parsed.event_type === "error" && isRecord(parsed.error)) {
+        const message = asString(parsed.error.message) ?? ERROR_MESSAGES.generic;
+        if (/api key/i.test(message)) {
+          throw new GeminiApiError("invalid_key", ERROR_MESSAGES.invalidKey);
+        }
+        throw new GeminiApiError("server", message);
       }
+
+      if (parsed.event_type === "step.start" && isRecord(parsed.step)) {
+        const stepType = asString(parsed.step.type);
+        if (stepType !== undefined && asNumber(parsed.index) !== undefined) {
+          stepTypes.set(parsed.index as number, stepType);
+        }
+      }
+
+      if (parsed.event_type === "step.delta" && isRecord(parsed.delta)) {
+        if (parsed.delta.type === "text" && stepTypes.get(parsed.index as number) === "model_output") {
+          const chunk = asString(parsed.delta.text);
+          if (chunk !== undefined && chunk !== "") {
+            full += chunk;
+            onText(full);
+          }
+        }
+      }
+
+      collectGrounding(parsed, sources, (html) => {
+        searchHtml = html;
+      });
     }
   };
 
@@ -327,6 +336,7 @@ export async function streamContent(
     if (buffer.trim() !== "") handleEvent(buffer);
   } catch (cause) {
     if (signal.aborted) throw cause;
+    if (cause instanceof GeminiApiError) throw cause;
     throw new GeminiApiError("network", ERROR_MESSAGES.network);
   }
 
