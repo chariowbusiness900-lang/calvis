@@ -1,7 +1,6 @@
 import {
   ERROR_MESSAGES,
   GEMINI_API_BASE,
-  GEMINI_API_REVISION,
   MAX_CONTEXT_MESSAGES,
   SYSTEM_INSTRUCTION,
 } from "@/lib/constants";
@@ -68,8 +67,8 @@ function throwForStatus(status: number): never {
 }
 
 /**
- * La clÃ© voyage dans l'en-tÃªte x-goog-api-key et non dans l'URL :
- * une URL finit dans les historiques, les journaux et les outils de dÃ©veloppement.
+ * La clé voyage dans l'en-tête x-goog-api-key et non dans l'URL :
+ * une URL finit dans les historiques, les journaux et les outils de développement.
  */
 async function request(
   url: string,
@@ -236,7 +235,6 @@ export async function streamContent(
       headers: {
         "Content-Type": "application/json",
         "x-goog-api-key": key,
-        "Api-Revision": GEMINI_API_REVISION,
       },
       body: JSON.stringify({
         model,
